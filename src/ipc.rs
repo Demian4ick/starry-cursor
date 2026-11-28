@@ -191,12 +191,27 @@ impl Drop for Bridge {
 }
 
 pub fn cli() -> Result<()> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "hotkey") {
+        ensure!(args.len() == 1, "hotkey не принимает аргументы");
+        let runtime = Runtime::new()?;
+        match crate::hotkey::detect(&runtime.path)? {
+            crate::hotkey::Action::Gui => args[0] = "gui".into(),
+            crate::hotkey::Action::Toggle => {
+                println!("{}", runtime.request("toggle")?);
+                return Ok(());
+            }
+            crate::hotkey::Action::None => return Ok(()),
+        }
+    }
     let command = args.first().map(String::as_str).unwrap_or("help");
     match command {
         "help" | "--help" | "-h" => {
             println!(
                 "Starry Cursor\n\ngui                               Открыть настройки\nstart [--foreground] [--no-plugin]  Запустить\nstop                              Остановить\ntoggle                            Включить / выключить эффекты\npreset <name>                     osu-classic, dreamy, cyber-neon, minimal, custom\npresets [list]                    Список своих пресетов (JSON)\npresets save <имя> [--overwrite]   Сохранить текущий стиль\npresets apply <имя>               Выбрать свой пресет\npresets rename <имя> <новое имя>   Переименовать свой пресет\npresets delete <имя>              Удалить свой пресет\nreload                            Перечитать config.toml\nstatus                            Состояние и счётчики\nmetrics [reset]                   Диагностика кадров (STARRY_METRICS=1)\ninit-config                       Создать конфигурацию, не перезаписывая существующую\ncheck-config                      Проверить конфигурацию\ndoctor                            Диагностика окружения\nconfig-json                       Настройки и revision (JSON API для GUI)\nconfigure                         Изменения JSON из stdin (для GUI)\n\n--no-plugin предназначен только для диагностики overlay, без эффектов."
+            );
+            println!(
+                "\nhotkey                            Бинд: GUI / двойное нажатие за 300 мс — toggle"
             );
         }
         "--version" | "version" => println!("starry-cursor {}", env!("CARGO_PKG_VERSION")),

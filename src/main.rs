@@ -1,5 +1,6 @@
 mod config;
 mod engine;
+mod hotkey;
 mod ipc;
 mod metrics;
 mod render;

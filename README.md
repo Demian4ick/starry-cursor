@@ -288,7 +288,7 @@ cp -a ~/.config/hypr/hyprland.conf ~/.config/hypr/hyprland.conf.starry-backup
 ```ini
 exec-once = ~/.local/bin/starry-cursor start
 bind = SUPER SHIFT, S, exec, ~/.local/bin/starry-cursor toggle
-bind = SUPER, slash, exec, ~/.local/bin/starry-cursor gui
+bind = SUPER, slash, exec, ~/.local/bin/starry-cursor hotkey
 ```
 
 В Hyprland 0.57.2 с `hyprland.lua` используйте **вместо INI-примера**:
@@ -298,11 +298,13 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("~/.local/bin/starry-cursor start")
 end)
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("~/.local/bin/starry-cursor toggle"))
-hl.bind("SUPER + slash", hl.dsp.exec_cmd("~/.local/bin/starry-cursor gui"))
+hl.bind("SUPER + slash", hl.dsp.exec_cmd("~/.local/bin/starry-cursor hotkey"))
 ```
 
 Сначала сделайте резервную копию именно своего `hyprland.lua`.
-`SUPER + /` открывает окно настроек; повторное нажатие поднимает уже открытое.
+`SUPER + /`: одно нажатие открывает / поднимает настройки после паузы 300 мс;
+два нажатия за 300 мс переключают эффекты без открытия окна (движок должен
+быть запущен). Команда `starry-cursor gui` по-прежнему открывает GUI сразу.
 Отдельная строка `plugin = ...` **не требуется**: приложение управляет загрузкой
 само.
 Не запускайте приложение от root или из TTY без переменных сеанса Wayland.
