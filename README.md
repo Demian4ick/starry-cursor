@@ -1,8 +1,30 @@
-# Starry Cursor ✦
+# Starry Cursor
 
 Неоновые эффекты **настоящего системного курсора** для Arch Linux / Hyprland.
 Rust, OpenGL ES 3, прозрачный Wayland layer-shell overlay и небольшой C++-плагин
 для получения глобальных событий. Системный курсор не заменяется.
+
+[Установка](#зависимости-и-сборка) · [Настройки](#графическое-окно-настроек) · [CLI](#управление) · [Результаты проверки](TESTING.md)
+
+![Окно настроек Starry Cursor: чёрный фон, пресеты, эффекты, параметры и палитра](docs/screenshots/settings.png)
+
+## Скриншоты
+
+<table>
+  <tr>
+    <td width="50%"><strong>Osu! Classic</strong><br>Короткий голубой след<br><img src="docs/screenshots/osu-classic.png" width="400" alt="Голубые контурные звёзды пресета Osu! Classic"></td>
+    <td width="50%"><strong>Dreamy</strong><br>Розовые и бирюзовые падающие звёзды<br><img src="docs/screenshots/dreamy.png" width="400" alt="Розовые, бирюзовые и сиреневые частицы пресета Dreamy"></td>
+  </tr>
+  <tr>
+    <td width="50%"><strong>Cyber Neon</strong><br>Яркие искры и кометный шлейф<br><img src="docs/screenshots/cyber-neon.png" width="400" alt="Светящийся кометный шлейф пресета Cyber Neon"></td>
+    <td width="50%"><strong>Click Burst</strong><br>Радиальная вспышка при нажатии<br><img src="docs/screenshots/click-burst.png" width="400" alt="Звёзды и расширяющееся светящееся кольцо после клика"></td>
+  </tr>
+</table>
+
+Это реальные снимки приложения и GPU-эффектов, снятые в отдельном headless-сеансе
+Hyprland. Системный курсор этого сеанса управляется виртуальным Wayland-устройством;
+частицы рисует тот же движок, что используется на рабочем столе. Рабочая сессия
+пользователя и её содержимое в съёмке не участвуют.
 
 ## Возможности
 
