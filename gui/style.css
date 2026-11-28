@@ -1,0 +1,80 @@
+/* Flat, opaque UI. Cyan is reserved for controls; particle colors are independent. */
+.starry-window {
+    background: #000000;
+    border-radius: 0;
+    box-shadow: none;
+    color: #ffffff;
+    font-family: "Noto Sans", sans-serif;
+    font-size: 13px;
+}
+.starry-window * { border-radius: 0; box-shadow: none; text-shadow: none; transition: none; }
+.starry-window scrolledwindow, .starry-window viewport { background: #000000; }
+.starry-window .app-header { background: #000000; border-bottom: 1px solid #505050; padding: 12px 18px; }
+.starry-window .brand { color: #ffffff; font-size: 18px; font-weight: 600; }
+.starry-window .muted { color: #b0b0b0; }
+.starry-window .small { font-size: 11px; }
+.starry-window .section-title { color: #ffffff; font-size: 13px; font-weight: 600; }
+.starry-window .sidebar { background: #000000; border-right: 1px solid #505050; padding: 18px 12px; }
+.starry-window button {
+    background: #000000;
+    background-image: none;
+    color: #ffffff;
+    border: 1px solid #777777;
+    padding: 7px 12px;
+    min-height: 20px;
+}
+.starry-window button label { color: #ffffff; }
+.starry-window button:hover { background: #1c1c1c; border-color: #ffffff; }
+.starry-window button:focus-visible, .starry-window checkbutton:focus-visible { outline: 2px solid #00e5ff; outline-offset: 2px; }
+.starry-window button.primary { background: #00e5ff; border-color: #00e5ff; color: #000000; }
+.starry-window button.primary label { color: #000000; }
+.starry-window button.primary:hover { background: #ffffff; border-color: #ffffff; }
+.starry-window button.quiet { border-color: transparent; }
+.starry-window button.quiet:hover { border-color: #777777; }
+.starry-window button.icon-button { font-size: 20px; min-width: 20px; padding: 2px 6px; }
+.starry-window button.preset { border-color: transparent; padding: 9px 10px; }
+.starry-window button.preset:hover { border-color: #777777; }
+.starry-window button.preset.selected { background: #ffffff; border-color: #ffffff; }
+.starry-window .preset-title { color: #ffffff; font-size: 13px; font-weight: 400; }
+.starry-window .preset.selected .preset-title { color: #000000; font-weight: 600; }
+.starry-window .preview { background: #000000; border: 1px solid #777777; }
+.starry-window .live-badge { color: #00e5ff; font-size: 11px; background: transparent; padding: 0; }
+.starry-window .live-badge.offline { color: #b0b0b0; }
+.starry-window .preview-title { color: #ffffff; font-size: 14px; }
+.starry-window .preview-hint { color: #b0b0b0; font-size: 11px; }
+.starry-window .effect-toggle { padding: 5px 0; }
+.starry-window .effect-toggle label { color: #ffffff; }
+.starry-window checkbutton check { background: #000000; border: 1px solid #999999; min-width: 15px; min-height: 15px; margin-right: 7px; }
+.starry-window checkbutton check:checked { background: #00e5ff; border-color: #00e5ff; color: #000000; }
+.starry-window .param { padding: 9px 0; border-bottom: 1px solid #3b3b3b; }
+.starry-window .param-title { color: #ffffff; }
+.starry-window .param-value { color: #ffffff; font-family: monospace; font-size: 12px; }
+.starry-window scale { padding: 12px 1px 6px; }
+.starry-window scale trough { min-height: 3px; background: #505050; border: none; }
+.starry-window scale highlight { background: #00e5ff; background-image: none; }
+.starry-window scale slider { min-width: 8px; min-height: 16px; margin: -7px -3px; background: #ffffff; border: 1px solid #ffffff; }
+.starry-window scale slider:hover { background: #00e5ff; border-color: #00e5ff; }
+.starry-window switch { background: #000000; border: 1px solid #999999; min-width: 42px; min-height: 22px; }
+.starry-window switch:checked { background: #00e5ff; border-color: #00e5ff; }
+.starry-window switch slider { background: #ffffff; border: none; margin: 3px; min-width: 16px; min-height: 16px; }
+.starry-window switch:checked slider { background: #000000; }
+.starry-window .tab-switcher { background: #000000; border-bottom: 1px solid #777777; padding: 0; }
+.starry-window .tab-switcher button { background: #000000; border: none; border-bottom: 2px solid transparent; padding: 9px 12px; }
+.starry-window .tab-switcher button:checked { border-bottom-color: #00e5ff; }
+.starry-window .tab-switcher button:checked label { color: #00e5ff; }
+.starry-window entry { background: #000000; color: #ffffff; border: 1px solid #777777; padding: 6px; font-family: monospace; }
+.starry-window entry:focus-within { border-color: #00e5ff; }
+.starry-window entry.error { border-color: #ff6464; color: #ff9090; }
+.starry-window .swatch { background: #000000; padding: 0; }
+.starry-window colorbutton, .starry-window colorswatch, .starry-window colorswatch overlay { border-radius: 0; }
+.starry-window colorbutton button { min-height: 22px; padding: 0; border: 1px solid #777777; }
+.starry-window .remove-color { min-width: 14px; min-height: 18px; padding: 0 5px; }
+.starry-window .footer { background: #000000; border-top: 1px solid #505050; padding: 10px 18px; }
+.starry-window .save-note { color: #b0b0b0; font-size: 11px; }
+.starry-window .save-note.error { color: #ff9090; }
+.starry-window .status-dot { color: #00e5ff; font-size: 10px; }
+.starry-window .status-dot.stopped { color: #999999; }
+.starry-window .engine-title { color: #ffffff; font-size: 12px; }
+.starry-window separator { background: #505050; min-height: 1px; }
+.starry-window scrollbar { background: #000000; }
+.starry-window scrollbar slider { background: #777777; min-width: 4px; }

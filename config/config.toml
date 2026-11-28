@@ -1,0 +1,17 @@
+# Параметры здесь переопределяют выбранный пресет. Удалите строку, чтобы
+# использовать значение пресета. Изменения применяются автоматически.
+enabled = true
+preset = "osu-classic" # osu-classic, dreamy, cyber-neon, minimal, custom
+
+# effects = ["star-trail", "falling-stars", "sparkle", "click-burst", "comet-trail", "magic-dust"]
+# particle_count = 65.0     # частиц в секунду при обычном движении (0..600)
+# particle_size = 8.0      # радиус в логических пикселях (1..40)
+# lifetime = 0.65          # секунды (0.1..5)
+# gravity = 75.0           # логических пикселей / с² (-500..1500)
+# glow_intensity = 0.7     # 0..3
+# trail_length = 0.28      # секунды кометного следа (0.05..1.5)
+# colors = ["#54DFFF", "#55FFE0", "#F1FDFF", "#FF8EDB"]
+# rotation_speed = 1.8     # радиан / с (0..12)
+# mouse_speed_influence = 0.7 # 0..3
+max_particles = 900        # 16..10000; жёсткое ограничение пула
+fps_limit = 60             # 15..240; также ограничено кадрами монитора

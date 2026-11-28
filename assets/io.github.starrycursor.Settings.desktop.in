@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Starry Cursor
+Name[ru]=Starry Cursor — Настройки
+Comment=Neon cursor effects for Hyprland
+Comment[ru]=Настройка неоновых эффектов системного курсора
+Exec="@EXEC@" gui
+Icon=starry-cursor
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=cursor;stars;hyprland;effects;курсор;звёзды;
+StartupNotify=true
