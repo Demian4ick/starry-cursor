@@ -23,6 +23,9 @@ STYLE_KEYS = (
     "effects", "particle_count", "particle_size", "lifetime", "gravity",
     "glow_intensity", "trail_length", "colors", "rotation_speed", "mouse_speed_influence",
 )
+SYSTEM_KEYS = ("max_particles", "fps_limit")
+PRESET_KEYS = STYLE_KEYS + SYSTEM_KEYS
+USER_PRESET_PREFIX = "user:"
 
 
 def window_style_script(clients, pid, application_id):
@@ -55,8 +58,9 @@ def palette(resolved):
 def custom_changes(resolved, changes):
     """Materialize the selected preset before switching to Custom: no visual jump."""
     result = {}
-    if resolved["preset"] != "custom" and any(k in STYLE_KEYS for k in changes):
-        result = {key: copy.deepcopy(resolved[key]) for key in STYLE_KEYS}
+    saved = resolved["preset"].startswith(USER_PRESET_PREFIX)
+    if resolved["preset"] != "custom" and any(k in (PRESET_KEYS if saved else STYLE_KEYS) for k in changes):
+        result = {key: copy.deepcopy(resolved[key]) for key in PRESET_KEYS}
         result["colors"] = palette(resolved)
         result["preset"] = "custom"
     result.update(changes)
@@ -65,10 +69,11 @@ def custom_changes(resolved, changes):
 
 def preset_changes(resolved, name):
     if name == "custom":
-        result = {key: copy.deepcopy(resolved[key]) for key in STYLE_KEYS}
+        result = {key: copy.deepcopy(resolved[key]) for key in PRESET_KEYS}
         result["colors"] = palette(resolved)
     else:
-        result = {key: None for key in STYLE_KEYS}
+        keys = PRESET_KEYS if name.startswith(USER_PRESET_PREFIX) else STYLE_KEYS
+        result = {key: None for key in keys}
     return dict(result, preset=name)
 
 
@@ -88,8 +93,11 @@ class Backend:
     def snapshot(self):
         return json.loads(self.command("config-json"))
 
-    def update(self, revision, changes=None, reset=False):
-        return json.loads(self.command("configure", payload={"revision": revision, "set": changes or {}, "reset": reset}))
+    def update(self, revision, changes=None, reset=False, preset_action=None):
+        payload = {"revision": revision, "set": changes or {}, "reset": reset}
+        if preset_action is not None:
+            payload["preset_action"] = preset_action
+        return json.loads(self.command("configure", payload=payload))
 
     def status(self):
         try:

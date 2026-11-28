@@ -1,9 +1,10 @@
 use crate::{
     engine::Instance,
+    metrics::{FrameToken, Metrics},
     render::{Egl, Renderer, Window},
 };
 use anyhow::{Result, ensure};
-use std::{collections::BTreeMap, rc::Rc};
+use std::{collections::BTreeMap, rc::Rc, time::Instant};
 use wayland_client::{
     Connection, Dispatch, EventQueue, Proxy, QueueHandle, delegate_noop,
     protocol::{wl_callback, wl_compositor, wl_output, wl_region, wl_registry, wl_surface},
@@ -11,6 +12,7 @@ use wayland_client::{
 use wayland_protocols::{
     wp::{
         fractional_scale::v1::client::{wp_fractional_scale_manager_v1, wp_fractional_scale_v1},
+        presentation_time::client::{wp_presentation, wp_presentation_feedback},
         viewporter::client::{wp_viewport, wp_viewporter},
     },
     xdg::xdg_output::zv1::client::{zxdg_output_manager_v1, zxdg_output_v1},
@@ -71,7 +73,9 @@ pub struct State {
     xdg: Option<zxdg_output_manager_v1::ZxdgOutputManagerV1>,
     viewporter: Option<wp_viewporter::WpViewporter>,
     fractional: Option<wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1>,
+    presentation: Option<wp_presentation::WpPresentation>,
     pub frames: u64,
+    pub metrics: Metrics,
 }
 
 pub struct Desktop {
@@ -87,7 +91,10 @@ impl Desktop {
         let connection = Connection::connect_to_env()?;
         let mut queue = connection.new_event_queue();
         connection.display().get_registry(&queue.handle(), ());
-        let mut state = State::default();
+        let mut state = State {
+            metrics: Metrics::new(std::env::var("STARRY_METRICS").is_ok_and(|value| value == "1")),
+            ..State::default()
+        };
         queue.roundtrip(&mut state)?;
         ensure!(
             state.compositor.is_some()
@@ -177,10 +184,29 @@ impl Desktop {
             l.surface.frame(&qh, *id);
             l.frame_pending = true;
             l.surface.damage_buffer(0, 0, i32::MAX, i32::MAX);
+            let measured = self.state.metrics.enabled.then(Instant::now);
+            if let Some(presentation) = &self.state.presentation {
+                presentation.feedback(
+                    &l.surface,
+                    &qh,
+                    FrameToken {
+                        output: *id,
+                        epoch: self.state.metrics.epoch,
+                    },
+                );
+            }
             self.renderer
                 .as_mut()
                 .unwrap()
                 .draw(window, &self.scratch, origin, logical, glow)?;
+            if let Some(started) = measured {
+                let now = Instant::now();
+                self.state.metrics.submitted(
+                    *id,
+                    now,
+                    now.duration_since(started).as_secs_f64() * 1000.,
+                );
+            }
             l.dirty = false;
             l.painted = !self.scratch.is_empty();
             self.state.frames += 1;
@@ -267,6 +293,10 @@ impl Dispatch<wl_registry::WlRegistry, ()> for State {
                 "wp_viewporter" => s.viewporter = Some(registry.bind(name, 1, q, ())),
                 "wp_fractional_scale_manager_v1" => {
                     s.fractional = Some(registry.bind(name, 1, q, ()))
+                }
+                "wp_presentation" if s.metrics.enabled => {
+                    s.presentation = Some(registry.bind(name, version.min(2), q, ()));
+                    s.metrics.presentation_supported = true;
                 }
                 "wl_output" => {
                     let output = registry.bind(name, version.min(4), q, name);
@@ -412,3 +442,56 @@ delegate_noop!(State: ignore zxdg_output_manager_v1::ZxdgOutputManagerV1);
 delegate_noop!(State: ignore wp_viewporter::WpViewporter);
 delegate_noop!(State: ignore wp_viewport::WpViewport);
 delegate_noop!(State: ignore wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1);
+
+impl Dispatch<wp_presentation::WpPresentation, ()> for State {
+    fn event(
+        s: &mut Self,
+        _: &wp_presentation::WpPresentation,
+        event: wp_presentation::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wp_presentation::Event::ClockId { clk_id } = event {
+            s.metrics.clock_id = Some(clk_id);
+        }
+    }
+}
+
+impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, FrameToken> for State {
+    fn event(
+        s: &mut Self,
+        _: &wp_presentation_feedback::WpPresentationFeedback,
+        event: wp_presentation_feedback::Event,
+        token: &FrameToken,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        match event {
+            wp_presentation_feedback::Event::Presented {
+                tv_sec_hi,
+                tv_sec_lo,
+                tv_nsec,
+                refresh,
+                flags,
+                ..
+            } => {
+                let seconds = ((tv_sec_hi as u64) << 32) | tv_sec_lo as u64;
+                let flags = match flags {
+                    wayland_client::WEnum::Value(v) => v.bits(),
+                    wayland_client::WEnum::Unknown(v) => v,
+                };
+                s.metrics.presented(
+                    *token,
+                    seconds
+                        .saturating_mul(1_000_000_000)
+                        .saturating_add(tv_nsec as u64),
+                    refresh,
+                    flags,
+                );
+            }
+            wp_presentation_feedback::Event::Discarded => s.metrics.discarded(*token),
+            _ => {}
+        }
+    }
+}

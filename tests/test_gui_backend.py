@@ -53,6 +53,30 @@ class SettingsModelTests(unittest.TestCase):
         self.resolved["preset"] = "custom"
         self.assertEqual(custom_changes(self.resolved, {"glow_intensity": 2.0}), {"glow_intensity": 2.0})
 
+    def test_saved_preset_selection_restores_performance_too(self):
+        changes = preset_changes(self.resolved, "user:Мой стиль")
+        self.assertEqual(changes["preset"], "user:Мой стиль")
+        self.assertIsNone(changes["max_particles"])
+        self.assertIsNone(changes["fps_limit"])
+        self.assertNotIn("enabled", changes)
+
+    def test_saved_preset_edits_become_custom_without_changing_original(self):
+        self.resolved["preset"] = "user:Мой стиль"
+        self.resolved["max_particles"] = 160
+        for key, value in [("particle_size", 12), ("fps_limit", 30)]:
+            changes = custom_changes(self.resolved, {key: value})
+            self.assertEqual(changes["preset"], "custom")
+            self.assertEqual(changes["max_particles"], 160)
+            self.assertEqual(changes["gravity"], 34)
+            self.assertNotIn("saved_presets", changes)
+        self.assertEqual(custom_changes(self.resolved, {"enabled": False}), {"enabled": False})
+
+    def test_custom_keeps_minimal_particle_cap(self):
+        self.resolved["preset"] = "minimal"
+        self.resolved["max_particles"] = 160
+        self.assertEqual(custom_changes(self.resolved, {"lifetime": 2})["max_particles"], 160)
+        self.assertEqual(preset_changes(self.resolved, "custom")["max_particles"], 160)
+
     def test_window_style_only_targets_own_settings(self):
         clients = [
             {"pid": 999, "class": "io.github.starrycursor.Settings", "title": "Starry Cursor — Настройки", "address": "0xAAAA"},

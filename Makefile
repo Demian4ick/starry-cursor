@@ -16,7 +16,7 @@ bridge:
 test:
 	cargo test --locked
 	cargo clippy --all-targets --locked -- -D warnings
-	python -m unittest discover -s tests -p 'test_gui_backend.py'
+	python -m unittest discover -s tests -p 'test_*.py'
 
 # Opens a private test window; requires an active Wayland session and grim.
 test-gui:

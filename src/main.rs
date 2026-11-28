@@ -1,6 +1,7 @@
 mod config;
 mod engine;
 mod ipc;
+mod metrics;
 mod render;
 mod wayland;
 

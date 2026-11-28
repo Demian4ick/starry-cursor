@@ -196,7 +196,7 @@ pub fn cli() -> Result<()> {
     match command {
         "help" | "--help" | "-h" => {
             println!(
-                "Starry Cursor\n\ngui                               Открыть настройки\nstart [--foreground] [--no-plugin]  Запустить\nstop                              Остановить\ntoggle                            Включить / выключить эффекты\npreset <name>                     osu-classic, dreamy, cyber-neon, minimal, custom\nreload                            Перечитать config.toml\nstatus                            Состояние и счётчики\ninit-config                       Создать конфигурацию, не перезаписывая существующую\ncheck-config                      Проверить конфигурацию\ndoctor                            Диагностика окружения\nconfig-json                       Настройки и revision (JSON API для GUI)\nconfigure                         Изменения JSON из stdin (для GUI)\n\n--no-plugin предназначен только для диагностики overlay, без эффектов."
+                "Starry Cursor\n\ngui                               Открыть настройки\nstart [--foreground] [--no-plugin]  Запустить\nstop                              Остановить\ntoggle                            Включить / выключить эффекты\npreset <name>                     osu-classic, dreamy, cyber-neon, minimal, custom\npresets [list]                    Список своих пресетов (JSON)\npresets save <имя> [--overwrite]   Сохранить текущий стиль\npresets apply <имя>               Выбрать свой пресет\npresets rename <имя> <новое имя>   Переименовать свой пресет\npresets delete <имя>              Удалить свой пресет\nreload                            Перечитать config.toml\nstatus                            Состояние и счётчики\nmetrics [reset]                   Диагностика кадров (STARRY_METRICS=1)\ninit-config                       Создать конфигурацию, не перезаписывая существующую\ncheck-config                      Проверить конфигурацию\ndoctor                            Диагностика окружения\nconfig-json                       Настройки и revision (JSON API для GUI)\nconfigure                         Изменения JSON из stdin (для GUI)\n\n--no-plugin предназначен только для диагностики overlay, без эффектов."
             );
         }
         "--version" | "version" => println!("starry-cursor {}", env!("CARGO_PKG_VERSION")),
@@ -236,6 +236,62 @@ pub fn cli() -> Result<()> {
             println!(
                 "{}",
                 serde_json::to_string(&config::update(&config::path()?, request)?)?
+            );
+        }
+        "presets" => {
+            let path = config::path()?;
+            config::initialize(&path)?;
+            let snapshot = config::snapshot(&path)?;
+            let usage = "presets [list | save <имя> [--overwrite] | apply <имя> | rename <имя> <новое имя> | delete <имя>]";
+            let mut request = config::Update {
+                revision: snapshot.revision,
+                set: Default::default(),
+                reset: false,
+                preset_action: None,
+            };
+            match args.get(1).map(String::as_str).unwrap_or("list") {
+                "list" => {
+                    ensure!(args.len() <= 2, "{usage}");
+                    println!(
+                        "{}",
+                        serde_json::to_string(
+                            &snapshot.file.saved_presets.keys().collect::<Vec<_>>()
+                        )?
+                    );
+                    return Ok(());
+                }
+                "save" => {
+                    ensure!(
+                        args.len() == 3 || (args.len() == 4 && args[3] == "--overwrite"),
+                        "{usage}"
+                    );
+                    request.preset_action = Some(config::PresetAction::Save {
+                        name: args[2].clone(),
+                        overwrite: args.len() == 4,
+                    });
+                }
+                "apply" => {
+                    ensure!(args.len() == 3, "{usage}");
+                    request.set = config::saved_preset_changes(&args[2]);
+                }
+                "rename" => {
+                    ensure!(args.len() == 4, "{usage}");
+                    request.preset_action = Some(config::PresetAction::Rename {
+                        name: args[2].clone(),
+                        new_name: args[3].clone(),
+                    });
+                }
+                "delete" => {
+                    ensure!(args.len() == 3, "{usage}");
+                    request.preset_action = Some(config::PresetAction::Delete {
+                        name: args[2].clone(),
+                    });
+                }
+                _ => bail!("{usage}"),
+            }
+            println!(
+                "{}",
+                serde_json::to_string(&config::update(&path, request)?)?
             );
         }
         "init-config" => {
@@ -364,6 +420,20 @@ pub fn cli() -> Result<()> {
             );
             let name = config::preset_name(&args[1])?;
             println!("{}", Runtime::new()?.request(&format!("preset {name}"))?);
+        }
+        "metrics" => {
+            ensure!(
+                args.len() == 1 || (args.len() == 2 && args[1] == "reset"),
+                "metrics [reset]"
+            );
+            println!(
+                "{}",
+                Runtime::new()?.request(if args.len() == 2 {
+                    "metrics reset"
+                } else {
+                    "metrics"
+                })?
+            );
         }
         _ => bail!("Неизвестная команда {command}; см. --help"),
     }
@@ -499,6 +569,15 @@ fn run(skip_plugin: bool) -> Result<()> {
                                 "last_input_ms": last_input.map(|t| t.elapsed().as_millis())
                             })
                             .to_string()),
+                            "metrics" => Ok(desktop.state.metrics.report().to_string()),
+                            "metrics reset" => {
+                                ensure!(
+                                    desktop.state.metrics.enabled,
+                                    "Диагностика отключена: запустите тестовую копию с STARRY_METRICS=1"
+                                );
+                                desktop.state.metrics.reset();
+                                Ok("ok metrics reset".into())
+                            }
                             "stop" => {
                                 running = false;
                                 Ok("ok stopped".into())
@@ -575,6 +654,7 @@ fn run(skip_plugin: bool) -> Result<()> {
             engine.update(now.duration_since(last_update).as_secs_f32());
             last_update = now;
             engine.prepare_instances();
+            desktop.state.metrics.particles(engine.count());
             desktop.draw(&engine.instances, engine.config.glow_intensity)?;
             let interval = Duration::from_secs_f64(1. / engine.config.fps_limit as f64);
             next_frame += interval;

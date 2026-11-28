@@ -20,7 +20,7 @@ except (ImportError, ValueError) as error:
 if Gtk.get_minor_version() < 10:
     raise SystemExit("Для окна настроек Starry Cursor нужен GTK 4.10 или новее")
 
-from backend import Backend, EFFECTS, PRESETS, custom_changes, palette, preset_changes
+from backend import Backend, EFFECTS, PRESETS, USER_PRESET_PREFIX, custom_changes, palette, preset_changes
 
 HERE = Path(__file__).resolve().parent
 
@@ -90,6 +90,8 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.window_style_attempts = 0
         self.compositor_styled = False
         self.preset_buttons = {}
+        self.saved_preset_buttons = {}
+        self.last_user_preset = ""
         self.effect_buttons = {}
         self.scales = {}
         self.value_labels = {}
@@ -193,6 +195,41 @@ class SettingsWindow(Gtk.ApplicationWindow):
             sidebar.append(button)
             self.preset_buttons[name] = button
         self.preset_buttons["custom"].set_tooltip_text("Ручные настройки. Правка параметров сохраняет текущий стиль в Custom.")
+        saved_heading = label("Мои пресеты", "section-title")
+        saved_heading.set_margin_top(20)
+        sidebar.append(saved_heading)
+        self.save_preset_button = Gtk.Button(label="+ Сохранить как…")
+        self.save_preset_button.set_name("save-user-preset")
+        self.save_preset_button.set_tooltip_text("Сохранить текущий стиль, FPS и лимит частиц под своим именем")
+        self.save_preset_button.set_sensitive(False)
+        self.save_preset_button.connect("clicked", lambda _b: self.prompt_preset_name())
+        sidebar.append(self.save_preset_button)
+        self.preset_search = Gtk.SearchEntry(placeholder_text="Поиск пресета")
+        self.preset_search.set_name("search-user-presets")
+        self.preset_search.set_max_width_chars(18)
+        self.preset_search.connect("search-changed", lambda _e: self.filter_saved_presets())
+        sidebar.append(self.preset_search)
+        self.saved_preset_box = box(vertical=True, spacing=4)
+        saved_scroll = Gtk.ScrolledWindow()
+        saved_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        saved_scroll.set_propagate_natural_height(True)
+        saved_scroll.set_max_content_height(180)
+        saved_scroll.set_child(self.saved_preset_box)
+        sidebar.append(saved_scroll)
+        self.empty_presets = label("Пока нет сохранённых", "muted small")
+        self.empty_presets.set_wrap(True)
+        sidebar.append(self.empty_presets)
+        actions = box(spacing=4)
+        self.rename_preset_button = Gtk.Button(label="Имя…")
+        self.rename_preset_button.set_name("rename-user-preset")
+        self.rename_preset_button.set_tooltip_text("Переименовать выбранный свой пресет")
+        self.rename_preset_button.connect("clicked", lambda _b: self.prompt_preset_name(rename=True))
+        self.delete_preset_button = Gtk.Button(label="Удалить…")
+        self.delete_preset_button.set_name("delete-user-preset")
+        self.delete_preset_button.connect("clicked", self.confirm_delete_preset)
+        actions.append(self.rename_preset_button)
+        actions.append(self.delete_preset_button)
+        sidebar.append(actions)
         stretch = box()
         stretch.set_vexpand(True)
         sidebar.append(stretch)
@@ -399,6 +436,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
             value, decimals, suffix = self.value_labels[key]
             value.set_text(f"{self.current[key]:.{decimals}f}{suffix}")
         self.syncing = False
+        self.rebuild_saved_presets()
         self.mark_preset()
         self.rebuild_palette()
         self.content.set_sensitive(True)
@@ -407,11 +445,141 @@ class SettingsWindow(Gtk.ApplicationWindow):
 
     def mark_preset(self):
         if self.current:
-            for name, button in self.preset_buttons.items():
+            for name, button in {**self.preset_buttons, **self.saved_preset_buttons}.items():
                 if name == self.current["preset"]:
                     button.add_css_class("selected")
                 else:
                     button.remove_css_class("selected")
+            selected = self.current["preset"].startswith(USER_PRESET_PREFIX)
+            self.rename_preset_button.set_sensitive(selected and not self.saving)
+            self.delete_preset_button.set_sensitive(selected and not self.saving)
+            self.save_preset_button.set_sensitive(not self.saving)
+
+    def rebuild_saved_presets(self):
+        child = self.saved_preset_box.get_first_child()
+        while child:
+            following = child.get_next_sibling()
+            self.saved_preset_box.remove(child)
+            child = following
+        self.saved_preset_buttons.clear()
+        names = self.snapshot_data["file"].get("saved_presets", {})
+        for name in sorted(names, key=str.casefold):
+            key = USER_PRESET_PREFIX + name
+            button = Gtk.Button()
+            button.add_css_class("preset")
+            title = label(name, "preset-title")
+            title.set_ellipsize(3)
+            title.set_max_width_chars(18)
+            button.set_child(title)
+            button.set_tooltip_text(name)
+            button.connect("clicked", lambda _b, n=key: self.choose_preset(n))
+            self.saved_preset_box.append(button)
+            self.saved_preset_buttons[key] = button
+        self.filter_saved_presets()
+
+    def filter_saved_presets(self):
+        query = self.preset_search.get_text().strip().casefold()
+        visible = 0
+        for key, button in self.saved_preset_buttons.items():
+            match = query in key[len(USER_PRESET_PREFIX):].casefold()
+            button.set_visible(match)
+            visible += int(match)
+        self.empty_presets.set_text("Ничего не найдено" if self.saved_preset_buttons else "Пока нет сохранённых")
+        self.empty_presets.set_visible(visible == 0)
+
+    def selected_user_preset(self):
+        if self.current and self.current["preset"].startswith(USER_PRESET_PREFIX):
+            return self.current["preset"][len(USER_PRESET_PREFIX):]
+        return None
+
+    def prompt_preset_name(self, rename=False):
+        if not self.current or self.saving:
+            return
+        selected = self.selected_user_preset()
+        if rename and selected is None:
+            return
+        dialog = Gtk.Dialog(title="Переименовать пресет" if rename else "Сохранить свой пресет",
+                            transient_for=self, modal=True)
+        dialog.add_css_class("starry-window")
+        dialog.add_button("Отмена", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Переименовать" if rename else "Сохранить", Gtk.ResponseType.ACCEPT)
+        dialog.set_default_response(Gtk.ResponseType.ACCEPT)
+        content = margins(dialog.get_content_area(), 20)
+        content.set_spacing(12)
+        content.append(label("Имя пресета", "section-title"))
+        entry = Gtk.Entry(text=selected or self.last_user_preset)
+        entry.set_name("user-preset-name")
+        entry.set_max_length(64)
+        entry.set_width_chars(28)
+        entry.set_activates_default(True)
+        content.append(entry)
+        detail = label("Встроенные пресеты не изменяются. Сохраняются эффекты, цвета, физика, FPS и лимит частиц.", "muted small")
+        detail.set_wrap(True)
+        detail.set_max_width_chars(42)
+        content.append(detail)
+
+        def validate(_entry=None):
+            name = entry.get_text().strip()
+            valid = bool(name) and not any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in name)
+            dialog.set_response_sensitive(Gtk.ResponseType.ACCEPT, valid)
+
+        def respond(_dialog, response):
+            name = entry.get_text().strip()
+            dialog.destroy()
+            if response != Gtk.ResponseType.ACCEPT or self.closed:
+                return
+            if rename:
+                self.mutate_saved_preset({"action": "rename", "name": selected, "new_name": name})
+            elif name in self.snapshot_data["file"].get("saved_presets", {}):
+                self.confirm(f"Перезаписать «{name}»?", "Сохранённый стиль будет заменён текущими настройками.",
+                             "Перезаписать", lambda: self.mutate_saved_preset({"action": "save", "name": name, "overwrite": True}))
+            else:
+                self.mutate_saved_preset({"action": "save", "name": name})
+
+        entry.connect("changed", validate)
+        dialog.connect("response", respond)
+        validate()
+        dialog.present()
+
+    def confirm_delete_preset(self, _button):
+        name = self.selected_user_preset()
+        if name is None or self.saving:
+            return
+        self.confirm(f"Удалить «{name}»?", "Пресет исчезнет из списка. Его текущий вид останется в Custom; остальные пресеты не изменятся.",
+                     "Удалить", lambda: self.mutate_saved_preset({"action": "delete", "name": name}))
+
+    def mutate_saved_preset(self, action):
+        if self.saving or not self.current:
+            return
+        if self.save_source:
+            GLib.source_remove(self.save_source)
+            self.save_source = 0
+        changes, self.pending = self.pending, {}
+        revision = self.snapshot_data["revision"]
+        self.saving = True
+        self.content.set_sensitive(False)
+        self.master.set_sensitive(False)
+        self.mark_preset()
+        self.note("Сохраняем пресеты…")
+
+        def done(data, error):
+            self.saving = False
+            if error:
+                self.pending = dict(changes, **self.pending)
+                self.failed = bool(self.pending)
+                self.close_after_save = False
+                self.content.set_sensitive(True)
+                self.master.set_sensitive(True)
+                self.mark_preset()
+                self.note(error + " · нажмите «Перечитать»", True)
+                return
+            self.last_user_preset = action.get("new_name", action["name"]) if action["action"] != "delete" else ""
+            self.snapshot_data = None
+            self.on_snapshot(data, None)
+            if self.close_after_save:
+                self.finish_close()
+
+        self.submit(lambda: self.backend.update(revision, changes, preset_action=action), done)
 
     def on_master(self, widget, _property):
         if not self.syncing and self.current:
@@ -453,6 +621,8 @@ class SettingsWindow(Gtk.ApplicationWindow):
         if not self.current or self.saving:
             return
         changes = preset_changes(self.current, name)
+        if name.startswith(USER_PRESET_PREFIX):
+            self.last_user_preset = name[len(USER_PRESET_PREFIX):]
         self.pending.update(changes)
         # Resolve in Rust first. Freeze briefly so sliders never display stale preset values.
         self.content.set_sensitive(False)
@@ -485,6 +655,8 @@ class SettingsWindow(Gtk.ApplicationWindow):
                 self.current = copy.deepcopy(data["resolved"])
                 if full_refresh:
                     self.sync_controls()
+                else:
+                    self.mark_preset()
                 self.note("Сохранено")
                 if self.close_after_save:
                     self.finish_close()
@@ -635,7 +807,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
     def confirm_reset(self, _button):
         if self.saving:
             return
-        self.confirm("Вернуть исходные настройки?", "Будет выбран Osu! Classic и восстановлены стандартные параметры. Текущий config.toml сначала сохранится рядом как .backup. Автозапуск Hyprland не изменится.", "Сбросить", self.reset_settings)
+        self.confirm("Вернуть исходные настройки?", "Будет выбран Osu! Classic и восстановлены стандартные параметры. Мои пресеты сохранятся. Текущий config.toml сначала сохранится рядом как .backup. Автозапуск Hyprland не изменится.", "Сбросить", self.reset_settings)
 
     def reset_settings(self):
         self.pending.clear()
